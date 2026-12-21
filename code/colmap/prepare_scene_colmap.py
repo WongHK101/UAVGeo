@@ -4,7 +4,7 @@
 prepare_scene_colmap.py
 
 Prepare COLMAP- and 3DGS-compatible scene assets for the current
-SpectralIndexGS pipeline.
+UAVGeo pipeline.
 This script converts standardized raw or aligned scene folders into the camera,
 database, sparse-model, and layout artifacts expected by the downstream
 reconstruction pipeline, and exports optional pose-prior records for
@@ -90,7 +90,7 @@ def split_args(s: str):
 
 
 def default_colmap_executable() -> str:
-    for env_name in ("SIGS_COLMAP_EXECUTABLE", "COLMAP_EXECUTABLE"):
+    for env_name in ("UAVGEO_COLMAP_EXECUTABLE", "COLMAP_EXECUTABLE"):
         value = str(os.environ.get(env_name, "")).strip()
         if value:
             return value
@@ -1090,7 +1090,7 @@ def main():
         default=default_colmap_executable(),
         help=(
             "Path/name of colmap executable. "
-            "Defaults to SIGS_COLMAP_EXECUTABLE/COLMAP_EXECUTABLE, then ~/opt/colmap-cuda/bin/colmap if present."
+            "Defaults to UAVGEO_COLMAP_EXECUTABLE/COLMAP_EXECUTABLE, then ~/opt/colmap-cuda/bin/colmap if present."
         ),
     )
     parser.add_argument("--exiftool_executable", default="exiftool", help="Path/name of exiftool executable")
@@ -1346,7 +1346,7 @@ def main():
             swap_latlon=args.swap_latlon,
         )
         manifest = {
-            "schema": "ms_gcp_colmap_matching_complete_v1",
+            "schema": "uavgeo_colmap_matching_complete_v1",
             "created_at_utc": datetime.now(timezone.utc).isoformat(),
             "source_path": str(root),
             "input_dir": str(input_dir),

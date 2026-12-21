@@ -1,0 +1,164 @@
+"""Command-line interface for the four UAVGeo evaluation tracks."""
+
+import argparse
+import json
+from pathlib import Path
+
+from .inputs import SCENES, alignment, packet_index, targets, views
+
+CORE = tuple(k for k, s in SCENES.items() if "lidar_sha256" in s)
+
+
+def parser():
+    p = argparse.ArgumentParser(prog="python -m uavgeo", description=__doc__)
+    commands = p.add_subparsers(dest="track", required=True)
+    for name, description in [
+        ("check", "Verify released cameras, survey roles and point bindings"),
+        ("rgb", "Evaluate full-resolution held-out RGB predictions"),
+        ("position", "Estimate surveyed check-point residuals"),
+        ("depth", "Evaluate a surface from the held-out depth packets"),
+        ("mesh", "Evaluate the method's native postprocessed mesh"),
+    ]:
+        sub = commands.add_parser(name, help=description)
+        surface = name in {"depth", "mesh"}
+        sub.add_argument("scene", choices=CORE if surface else SCENES)
+        if name != "mesh":
+            sub.add_argument(
+                "--inputs", type=Path, required=True, help="formal_inputs directory"
+            )
+        if name != "rgb":
+            sub.add_argument(
+                "--protocol",
+                type=Path,
+                required=True,
+                help="Directory with scenes/ and observation_semantics.csv",
+            )
+        if name in {"check", "position"}:
+            sub.add_argument(
+                "--points", type=Path, required=True, help="Corrected survey point CSV"
+            )
+        if name in {"position", "depth"}:
+            sub.add_argument(
+                "--manifest",
+                type=Path,
+                required=True,
+                help="Depth export manifest next to .npz files",
+            )
+            sub.add_argument(
+                "--conformance",
+                type=Path,
+                help="Relocated adapter report; original digest required",
+            )
+        if surface:
+            sub.add_argument(
+                "--lidar", type=Path, required=True, help="Unmodified scene LAZ file"
+            )
+        if name == "depth":
+            sub.add_argument(
+                "--train-sensitivity",
+                action="store_true",
+                help="100K view-support check, excluded from the main table",
+            )
+        if name == "mesh":
+            sub.add_argument("--mesh", type=Path, required=True)
+            sub.add_argument(
+                "--normalization",
+                type=Path,
+                help="Inverse normalization parameters for normalized model units",
+            )
+        if name == "rgb":
+            sub.add_argument("--predictions", type=Path, required=True)
+            sub.add_argument("--upstream", type=Path, required=True)
+            sub.add_argument("--weights", type=Path, required=True)
+            sub.add_argument("--device", choices=["cpu", "cuda"], default="cpu")
+        if name != "check":
+            sub.add_argument(
+                "--output",
+                type=Path,
+                required=True,
+                help="New JSON file (will not overwrite)",
+            )
+    return p
+
+
+def evaluate(a):
+    scene = a.scene
+    if a.track == "rgb":
+        from .rgb import score_rgb
+
+        return score_rgb(
+            scene, a.inputs, a.predictions, a.upstream, a.weights, a.device
+        )
+    sim3 = alignment(scene, a.protocol)
+    if a.track != "mesh":
+        rows, poses = views(scene, a.inputs)
+    if a.track in {"check", "position"}:
+        xyz, obs = targets(scene, a.protocol, a.points)
+        for role in ("control", "checkpoint"):
+            names = {r["point_name"] for r in obs if r["active_role"] == role}
+            if names != set(sim3[role + "_points"]) or not names.issubset(xyz):
+                raise ValueError("Point roles do not match the registered scene")
+        if not all(r["image_name"] in rows for r in obs):
+            raise ValueError("Observation outside the registered camera set")
+        if a.track == "check":
+            return {
+                "views": len(poses),
+                "heldout": sum(r["role"] == "test" for r in rows.values()),
+                "observations": len(obs),
+                "controls": len(sim3["control_points"]),
+                "checkpoints": len(sim3["checkpoint_points"]),
+            }
+        from .depth import position
+
+        names = {r["image_name"] for r in obs if r["active_role"] == "checkpoint"}
+        index = packet_index(scene, a.manifest, names, a.conformance, exact=False)
+        if not index.keys() <= rows.keys():
+            raise ValueError("Unexpected camera in the position packets")
+        return position(a.manifest.parent, index, poses, sim3, xyz, obs)
+
+    from .surface import frame, load_lidar, score
+
+    roi, origin = frame(scene)
+    if a.track == "depth":
+        from .depth import depth_surface
+
+        if a.train_sensitivity and scene != "100K":
+            raise ValueError("The training-view case is only defined on 100K")
+        role = "train" if a.train_sensitivity else "test"
+        names = {n for n, r in rows.items() if r["role"] == role}
+        index = packet_index(scene, a.manifest, names, a.conformance)
+        surface = depth_surface(a.manifest.parent, index, poses, sim3, roi, origin)
+        info = {
+            "product": "train_sensitivity" if a.train_sensitivity else "heldout_depth",
+            "views": len(index),
+            "main_protocol": not a.train_sensitivity,
+        }
+    else:
+        from .mesh import mesh_surface, DENSITY, SEED
+
+        norm = (
+            json.loads(a.normalization.read_text(encoding="utf-8"))
+            if a.normalization
+            else None
+        )
+        surface = mesh_surface(a.mesh, sim3, roi, origin, norm)
+        info = {"product": "native_mesh", "samples_per_m2": DENSITY, "seed": SEED}
+    return {**info, "metrics": score(surface, load_lidar(scene, a.lidar))}
+
+
+def main():
+    a = parser().parse_args()
+    if getattr(a, "output", None) and a.output.exists():
+        raise FileExistsError(a.output)
+    result = {"scene": a.scene, "track": a.track, **evaluate(a)}
+    if a.track == "check":
+        print(json.dumps(result))
+        return
+    payload = json.dumps(result, allow_nan=False, indent=2)
+    a.output.parent.mkdir(parents=True, exist_ok=True)
+    with a.output.open("x", encoding="utf-8") as out:
+        out.write(payload + "\n")
+
+
+if __name__ == "__main__":
+    main()

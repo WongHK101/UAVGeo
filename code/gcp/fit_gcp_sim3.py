@@ -312,7 +312,7 @@ def main() -> None:
         for role, values in residuals_by_role.items()
     }
     summary = {
-        "schema": "m3m_gcp_sim3_registration_v1",
+        "schema": "uavgeo_sim3_registration_v1",
         "created_at_utc": datetime.now(timezone.utc).isoformat(),
         "model_points_csv": str(Path(args.model_points_csv)),
         "gcp_csv": str(Path(args.gcp_csv)),

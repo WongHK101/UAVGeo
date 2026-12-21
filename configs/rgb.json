@@ -1,0 +1,108 @@
+{
+  "schema": "uavgeo_native_quarter_rgb_quality_contract_v1",
+  "suite_id": "uavgeo_native_quarter_rgb_quality_v1",
+  "status": "ACTIVE_FROZEN",
+  "prediction_contract": {
+    "camera_source": "the same frozen native-quarter COLMAP cameras, or a predeclared method-coordinate copy related by the method's frozen training similarity transform only",
+    "render_source": "each method's frozen official inference renderer and frozen formal checkpoint",
+    "heldout_rgb_renderer_boundary": "direct camera adapters never load heldout RGB; Graphdeco-family loaders may decode it while constructing Camera objects but the benchmark adapter must clear original_image before the frozen renderer is called",
+    "file_format": "lossless RGB PNG",
+    "quantization": "clip finite float RGB to [0,1], multiply by 255, add 0.5, floor, cast to uint8",
+    "resolution": "exact frozen camera width and height",
+    "forbidden": [
+      "resize",
+      "crop",
+      "pad",
+      "test-RGB exposure fitting",
+      "test-RGB appearance optimization",
+      "test-RGB color calibration",
+      "test-RGB checkpoint selection",
+      "method-specific metric implementation"
+    ]
+  },
+  "input_binding": {
+    "release_root_digest_sha256": "513f8999fe4b110f15bcbecad7932895781cee755ee9ccd7a14ff10298546d75",
+    "pixel_domain": "colmap_4_0_4_image_undistorter_pinhole_max_1414",
+    "holdout_semantics": "image_loss_holdout_under_shared_all_image_sfm_v1",
+    "image_transform": "none; decode the exact frozen COLMAP-undistorter JPEG bytes without resize, crop, pad, re-encode, or EXIF transpose",
+    "scene_bindings": {
+      "gcp_3000_20260602": {
+        "formal_input_manifest_file_sha256": "ae29817198f54f04e4133a7b5fd03df679dd6f259b2d1ef4125e825cbb8e422e",
+        "formal_input_manifest_canonical_sha256": "4ae07aad9278e2eb5af2f04268f3301df56c6f6ada9ee51c6f125fdbb29e7ec8",
+        "full_view_count": 94,
+        "train_view_count": 82,
+        "test_view_count": 12,
+        "width": 1414,
+        "height": 1025
+      },
+      "gcp_5000_20260602": {
+        "formal_input_manifest_file_sha256": "7a57cf1009a360695f87fd8a2f4f881e2892dd8b9562aa0cc5119257bb5c1e38",
+        "formal_input_manifest_canonical_sha256": "4a7a7576b990e3af3ba7918792366106e63935bc3b433e75d5477e51ce568b99",
+        "full_view_count": 101,
+        "train_view_count": 88,
+        "test_view_count": 13,
+        "width": 1414,
+        "height": 1024
+      },
+      "gcp_10000_20260610": {
+        "formal_input_manifest_file_sha256": "3b8e25a46916c26a793d51d39e8c2a0cdcac9b36c9a7a2fa554792e92b886249",
+        "formal_input_manifest_canonical_sha256": "e9b8a74348e8935ad022e35a48c5734d668862e020505dc751f7821b0fc29124",
+        "full_view_count": 976,
+        "train_view_count": 854,
+        "test_view_count": 122,
+        "width": 1414,
+        "height": 1024
+      },
+      "gcp_20000_20260602": {
+        "formal_input_manifest_file_sha256": "8dc444f767f5a65bc8612eacd1527077a9dcd457f7fe04ebd8bf2f683be71fa7",
+        "formal_input_manifest_canonical_sha256": "1d305e78974c299c7e63cc7774ea6e63ac3f428511d5b85b4dd252790cd2e64c",
+        "full_view_count": 298,
+        "train_view_count": 260,
+        "test_view_count": 38,
+        "width": 1414,
+        "height": 1025
+      },
+      "gcp_50000_20260610": {
+        "formal_input_manifest_file_sha256": "35734cdcb94766fcad7bfcdf461e715b4266e98f16b426effd50126ffa9c27e1",
+        "formal_input_manifest_canonical_sha256": "0679bc78d3c6c1e426692c5d19d5b10f2355f42d34d21221970c8e0f96b85c27",
+        "full_view_count": 2208,
+        "train_view_count": 1932,
+        "test_view_count": 276,
+        "width": 1414,
+        "height": 1024
+      },
+      "gcp_100000_20260610": {
+        "formal_input_manifest_file_sha256": "c2cf9e951d95fee12a28d942e95c5c420df55bc364738b3f8737fed1c78bef3d",
+        "formal_input_manifest_canonical_sha256": "5b4fe34743310bd2225feb2dd236200606be933002fec19d2c9ecb9f3ba6769d",
+        "full_view_count": 2510,
+        "train_view_count": 2196,
+        "test_view_count": 314,
+        "width": 1414,
+        "height": 1024
+      }
+    }
+  },
+  "metric_reference": {
+    "repository_commit": "2eee0e26d2d5fd00ec462df47752223952f6bf4e",
+    "files_sha256": {
+      "metrics.py": "bda39191dde1fad93abf56a994d6f799bc02209b8ac5000b038e5ecf3345d6d3",
+      "utils/image_utils.py": "872a4507773b9378db9e0fefc90104dc474b27551af18ada73f000a7a00a4ba0",
+      "utils/loss_utils.py": "53e4824dd41f847bd9c1ce146162886d1d63460acafbfed9db1f3d84dfe63f5f",
+      "lpipsPyTorch/__init__.py": "a657ce7355782eb970f95fd0d2e26eec5b9023212d2b655814da6e15b70510b4",
+      "lpipsPyTorch/modules/lpips.py": "3bece0b9cf9943af5b043026458819d259df9bfe7c2a1d3ffc6c905e7e5aa2b4",
+      "lpipsPyTorch/modules/networks.py": "dfa6f152b0e3fbc23ac3bfaea52b46e9473e64ad539ea22ab030c57af51c7f14",
+      "lpipsPyTorch/modules/utils.py": "1bd4a7d4e7b43215497675ed852936fe4f27e7ea3068afe0b0e1f7cfb6c48570"
+    },
+    "weights_sha256": {
+      "vgg16-397923af.pth": "397923af8e79cdbb6a7127f12361acd7a2f83e06b05044ddf496e83de57a5bf0",
+      "vgg.pth": "a78928a0af1e5f0fcb1f3b9e8f8c3a2a5a3de244d830ad5c1feddc79b8432868"
+    },
+    "runtime": {
+      "python": "3.10.12",
+      "torch": "2.7.1+cu128",
+      "torchvision": "0.22.1+cu128",
+      "Pillow": "11.1.0",
+      "numpy": "1.26.4"
+    }
+  }
+}

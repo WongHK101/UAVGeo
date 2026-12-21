@@ -174,7 +174,7 @@ def main() -> None:
     source_camera_models = sorted({cam.model for cam in source_cameras.values()})
     target_camera_models = sorted({cam.model for cam in target_cameras.values()})
     manifest = {
-        "schema": "ms_gcp_observation_pixel_domain_transform_v1",
+        "schema": "uavgeo_observation_pixel_domain_transform_v1",
         "created_at_utc": datetime.now(timezone.utc).isoformat(),
         "annotations_csv": str(annotations_csv),
         "source_colmap_model": str(source_model),

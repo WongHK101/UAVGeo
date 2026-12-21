@@ -321,7 +321,7 @@ def main() -> None:
             per_image[name] += 1
     counts = sorted(per_image.values())
     summary = {
-        "schema": "m3m_gcp_fov_aware_pair_summary_v1",
+        "schema": "uavgeo_fov_aware_pair_summary_v1",
         "metadata_csv": str(args.metadata_csv),
         "image_count": len(poses),
         "pair_count": len(pair_reasons),

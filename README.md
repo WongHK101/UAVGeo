@@ -1,66 +1,97 @@
-# GS-GCP Benchmark
+# UAVGeo
 
-GS-GCP is an RGB UAV benchmark and evaluation toolkit for measuring the
-georeferenced geometry accuracy of Gaussian-splatting methods with surveyed
-ground control points (GCPs).
+**Benchmarking Geometric Accuracy in UAV Gaussian Splatting**
 
-The repository contains the benchmark protocol, release validation, camera and
-pixel-domain contracts, residual-blind control/checkpoint split tooling,
-metric-depth packet interfaces, formal evaluator, independent result verifier,
-and isolated experiment launch contracts. Training implementations remain in
-their official upstream repositories and are connected through reviewed
-adapters; this repository does not vendor a Gaussian training method.
+Two reconstructions can produce similar aerial images yet place the same surveyed
+point at different coordinates. UAVGeo measures image quality, 3D position and
+surface geometry using registered UAV photographs, GNSS check points and LiDAR.
 
-## Scope
+[Evaluation guide](docs/evaluation.md) · [Scene definitions](configs/scenes.json) · [Results](results/) · [Renderer patches](patches/)
 
-- Six UAV scenes: 3K, 5K, 10K, 20K, 50K, and 100K.
-- Frozen raw-pixel annotation provenance and deterministic projection into the
-  benchmark undistorted camera track.
-- Surveyed control/checkpoint registration and independent checkpoint metrics.
-- Formal metric depth: alpha-normalized expected camera-z, `M1 / A`.
-- Reproducible per-method worktrees, environments, build caches, run roots,
-  manifests, hashes, and failure records.
+## What the benchmark measures
 
-GS-GCP is method-independent. GCP annotations, split roles, survey coordinates,
-and residuals are never exposed to training, checkpoint selection, early
-stopping, or hyperparameter selection.
+| Product | Input to the evaluator | Main measures | Results |
+|---|---|---|---|
+| Rendered image | Full frames at held-out camera poses | PSNR ↑, SSIM ↑, LPIPS ↓ | [RGB](results/rgb.csv) |
+| Check-point position | Predicted depths at surveyed targets marked in training and held-out images | Horizontal, vertical and 3D RMSE ↓ | [Position](results/checkpoints.csv) |
+| Depth-derived surface | Back-projected depths from the same held-out cameras for every method in a scene | F@10 cm ↑, bidirectional distances ↓ | [Depth](results/heldout_depth.csv) |
+| Native mesh | Each method's postprocessed triangle mesh | F@10 cm ↑, bidirectional distances ↓ | [Mesh](results/native_mesh.csv) |
 
-## Formal Experiment Policy
+A single similarity transform fitted to the control points registers all methods
+in each scene. Check points do not participate in that fit. Both surface tracks
+use the full LiDAR reference within the same horizontal rectangle, the same 5 cm
+voxel grid and no additional alignment.
 
-The current primary protocol uses release v1.3.0 and a shared benchmark camera
-track. Every method must use the same images, COLMAP cameras, initial sparse
-model, train/evaluation split, and loaded image dimensions. The common
-resolution follows the original 3DGS `--resolution -1` rule: images wider than
-1600 pixels are downscaled to width 1600 with aspect ratio preserved; smaller
-images are not enlarged.
+### Why use held-out views for depth?
 
-Each method must first pass the complete 3K pipeline before any six-scene
-training is allowed. See
-[`docs/GS_GCP_FAIR_EXPERIMENT_PROTOCOL.md`](docs/GS_GCP_FAIR_EXPERIMENT_PROTOCOL.md).
-Stage 0 contracts, current hard blockers, and the non-invasive resource probe
-are documented in
-[`docs/GS_GCP_STAGE0_FREEZE.md`](docs/GS_GCP_STAGE0_FREEZE.md).
+The depth track asks how well a method recovers geometry at the same viewpoints
+used to evaluate novel images. Those images are excluded from the image fitting
+loss; all registered images contribute to shared structure from motion. The mesh
+track instead evaluates the output of each method's own extraction pipeline,
+including training-view fusion or field extraction.
 
-## Repository Layout
+**Rank methods within each track.** To see whether the ranking changes, compare
+only methods that produce both surfaces. A score difference between tracks
+combines camera coverage, representation and extraction choices.
 
-- `code/gcp/`: release, annotation, packet, evaluator, and verification code.
-- `code/colmap/`: benchmark SfM preparation and validation.
-- `configs/`: frozen protocol and isolation contracts.
-- `docs/`: benchmark, metric, and experiment specifications.
-- `patches/`: narrowly scoped build-compatibility patches for upstream methods.
-- `scripts/`: reproducible benchmark and experiment entry points.
+For example, sampling the same 100K 3DGS model from 2,196 training views instead
+of 314 held-out views raised recall at 10 cm from 20.58% to 61.18%. Precision
+changed from 12.77% to 12.85%. This [view-support comparison](results/view_support.csv)
+changes both the number and placement of cameras. It is separate from the main results.
 
-## Data Boundary
+## Survey areas
 
-Raw imagery, surveyed coordinates, checkpoints, packets, and run outputs are
-excluded from Git. They are referenced by immutable manifests and SHA-256
-records. Algorithms receive read-only source mirrors and write only to unique,
-method-specific run directories.
+| Scene | Evaluation area (m²) | Train / held-out views | Control / check points | Models / meshes evaluated |
+|---|---:|---:|---:|---:|
+| 3K | 3,709 | 82 / 12 | 5 / 4 | 10 / 9 |
+| 5K | 6,065 | 88 / 13 | 6 / 4 | — |
+| 10K | 8,457 | 854 / 122 | 6 / 4 | — |
+| 20K | 21,736 | 260 / 38 | 5 / 4 | 6 / 5 |
+| 50K | 58,225 | 1,932 / 276 | 12 / 11 | — |
+| 100K | 126,844 | 2,196 / 314 | 11 / 10 | 5 / 4 |
 
-## Name And Compatibility
+The six overlapping survey areas contain 6,187 registered nadir and oblique
+photographs and 46 distinct surveyed points. Roles are assigned per scene.
+The method comparison uses 3K, 20K and 100K.
 
-The public benchmark name is **GS-GCP Benchmark**. Some already-frozen release
-and packet files contain older schema strings. Those strings remain accepted as
-immutable wire identifiers so their hashes and reproducibility are preserved;
-they are not the project name and must not be used for new run namespaces.
-See [`docs/LEGACY_WIRE_IDENTIFIERS.md`](docs/LEGACY_WIRE_IDENTIFIERS.md).
+## Getting started
+
+Clone the [UAVGeo repository](https://github.com/WongHK101/UAVGeo) and reproduce
+the paired surface rankings with Python's standard library:
+
+```sh
+git clone https://github.com/WongHK101/UAVGeo.git
+cd UAVGeo
+python results/compare.py
+```
+
+For the evaluators, use a fresh Python environment (3.10–3.13). Run from the
+repository root:
+
+```sh
+python -m pip install -r requirements.txt pytest
+python -m uavgeo --help
+python -m pytest -q
+python code/gcp/check_packets.py
+```
+
+The [evaluation guide](docs/evaluation.md) describes the inputs for each command,
+the coordinate and depth conventions, and additional RGB dependencies. The public
+tree contains evaluation code, adapters, configuration and result tables. Original
+photographs, survey and LiDAR files, model checkpoints, depth packets and
+third-party weights are separate inputs. The comparisons and CPU tests above
+require none of them.
+
+## Reading the results
+
+There are 21 model–scene pairs, each with RGB, check-point and depth results, and
+18 native meshes. Empty fields represent unavailable results, not zeros. 3DGS
+has no native mesh in this comparison. The four 100K meshes were evaluated at
+one sampling density. Mesh resource attribution is incomplete for SOF on 3K
+and RaDe-GS on 100K; the geometry scores are included.
+
+- [Evaluation code](uavgeo/): camera geometry, depth, surface and RGB metrics.
+- [Adapters](code/gcp/): rendering interfaces and survey utilities.
+- [Calibration and SfM utilities](code/colmap/): preparation tools; official
+  scoring uses the fixed cameras and transforms.
+- [Tests](tests/): coverage gates, sampling, alignment and numerical checks.

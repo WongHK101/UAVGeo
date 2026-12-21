@@ -289,7 +289,7 @@ def main() -> None:
         if row["mean_reprojection_error_px"] != ""
     ]
     manifest = {
-        "schema": "m3m_gcp_triangulated_model_points_v1",
+        "schema": "uavgeo_triangulated_model_points_v1",
         "created_at_utc": datetime.now(timezone.utc).isoformat(),
         "colmap_model": str(Path(args.colmap_model)),
         "observations_csv": str(Path(args.observations_csv)),
