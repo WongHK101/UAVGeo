@@ -103,6 +103,14 @@ has no native mesh in this comparison. The four 100K meshes were evaluated at
 one sampling density. Mesh resource attribution is incomplete for SOF on 3K
 and RaDe-GS on 100K; the geometry scores are included.
 
+The CSV status refers to the **scoring track**, not the training attempt.
+`NOT_RUN` means the product was not scored: on 20K, GSPrior stopped after a CUDA
+illegal memory access and CityGS-X ran out of GPU memory during training.
+CityGS-X was not trained on 100K. `NOT_RANKED` and `N/A_NO_FINAL_MODEL` also carry no score.
+`N/A_NO_NATIVE_MESH` denotes a method without that output. Entries beginning
+with `COMPLETE` or `ADOPTED` have scores; a `GAP` suffix flags resource attribution.
+`ADOPTED_PILOT` entries are the single-density 100K mesh comparisons.
+
 - [Point residuals](results/point_residuals.csv) and [annotated views](results/marked_views.csv): paired readings, in metres.
 - [Rank correlations](results/rank_correlations.csv): common and pairwise method sets.
 - [Source digests](results/sources.csv): 81 main results and 42 control results.

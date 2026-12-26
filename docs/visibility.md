@@ -23,7 +23,9 @@ Keep signed contributions until after reduction.
    Use a **new** target and the upstream CUDA/PyTorch environment. Load that
    instrumented extension before importing the renderer. Keep the UAVGeo root on
    the Python path. The tool checks hook sites in a copy, including the QGS
-   sorted branch and SOF hierarchical branch. For QGS both branches must read
+   sorted branch and SOF hierarchical branch. The SOF bridge traces the single
+   (1, z, z²) moment pass, excluding RGB and inverse moments, and restores the
+   rasterizer even on failure. For QGS both branches must read
    center z, not quadratic intersection depth or native mesh `surf_depth`.
 2. Use the registered (camera, image) from `uavgeo.inputs.views`, the frozen
    model, and the matching upstream renderer in a single process. Pass the loaded

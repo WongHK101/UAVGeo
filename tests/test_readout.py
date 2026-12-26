@@ -112,3 +112,35 @@ def test_default_readout():
         ]
         assert parser().parse_args(args).readout == "Q50"
         assert parser().parse_args(args + ["--readout", "Mean"]).readout == "Mean"
+
+
+def test_sof_records_one_moment_pass_and_restores_renderer():
+    from uavgeo.capture import _sof_render
+
+    class Rasterizer:
+        def forward(self, colors_precomp=None):
+            return colors_precomp
+
+    rasterizer = Rasterizer()
+    original = Rasterizer.forward
+    log = []
+
+    def trace(call):
+        log.append(call())
+        return log[-1]
+
+    moments = np.array([[1.0, 2.0, 4.0], [1.0, 3.0, 9.0]])
+
+    def render():
+        return [
+            rasterizer.forward(colors_precomp=c)
+            for c in (None, moments, np.array([[0.5, 0, 0], [1 / 3, 0, 0]]))
+        ]
+
+    assert _sof_render(Rasterizer, render, trace)[1] is moments
+    assert len(log) == 1 and log[0] is moments and Rasterizer.forward is original
+    with pytest.raises(ValueError, match="Missing SOF"):
+        _sof_render(Rasterizer, lambda: rasterizer.forward(), trace)
+    with pytest.raises(ValueError, match="Multiple SOF"):
+        _sof_render(Rasterizer, lambda: (render(), render()), trace)
+    assert Rasterizer.forward is original

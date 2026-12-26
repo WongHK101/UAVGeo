@@ -8,6 +8,38 @@ from .readout import selected_pixels, reduce_layers, write_packet
 _LOCK = Lock()
 
 
+def _sof_render(rasterizer, render, trace):
+    """The patched SOF renderer uses separate color, moment and reciprocal passes."""
+    original = rasterizer.forward
+    primary_calls = 0
+
+    def forward(self, *args, **kwargs):
+        nonlocal primary_calls
+        colors = kwargs.get("colors_precomp")
+        primary = (
+            colors is not None
+            and colors.ndim == 2
+            and colors.shape[1] == 3
+            and bool((colors[:, 0] == 1).all())
+            and bool((colors[:, 2] == colors[:, 1] * colors[:, 1]).all())
+        )
+        if not primary:
+            return original(self, *args, **kwargs)
+        primary_calls += 1
+        if primary_calls > 1:
+            raise ValueError("Multiple SOF moment passes")
+        return trace(lambda: original(self, *args, **kwargs))
+
+    rasterizer.forward = forward
+    try:
+        result = render()
+        if primary_calls != 1:
+            raise ValueError("Missing SOF moment pass")
+        return result
+    finally:
+        rasterizer.forward = original
+
+
 def capture(extension, render, path, pose, binding, marks=None, capacity=1024):
     """Call a single-view zero-argument renderer with raw moments enabled.
 
@@ -35,17 +67,28 @@ def capture(extension, render, path, pose, binding, marks=None, capacity=1024):
         count = mask.new_zeros(n)
         z = torch.empty((n, capacity), dtype=torch.float32, device="cuda")
         weight, ids = torch.empty_like(z), mask.new_empty((n, capacity))
-        torch.cuda.synchronize()
-        if select(*(v.data_ptr() for v in (mask, count, z, weight, ids)), capacity):
-            raise RuntimeError("Cannot bind layer trace")
-        try:
-            result = render()
-        finally:
+
+        def trace(call):
+            torch.cuda.synchronize()
+            if select(*(v.data_ptr() for v in (mask, count, z, weight, ids)), capacity):
+                raise RuntimeError("Cannot bind layer trace")
             try:
-                torch.cuda.synchronize()
+                return call()
             finally:
-                if select(None, None, None, None, None, 0):
-                    raise RuntimeError("Trace unbind failed; stop this process")
+                try:
+                    torch.cuda.synchronize()
+                finally:
+                    if select(None, None, None, None, None, 0):
+                        raise RuntimeError("Trace unbind failed; stop this process")
+
+        if binding["method_id"] == "sof":
+            import diff_gaussian_rasterization as dr
+
+            if dr._C is not extension:
+                raise ValueError("SOF and trace must use the same compiled extension")
+            result = _sof_render(dr.GaussianRasterizer, render, trace)
+        else:
+            result = trace(render)
         peak = int(count.max())
         if peak > capacity:
             raise ValueError(f"Trace overflow ({peak} > {capacity}); discard this view")
