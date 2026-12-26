@@ -51,7 +51,19 @@ def main():
         f"higher F@10 cm in {sum(g>0 for g in gain)}; median gain {100*median(gain):.2f} pp"
     )
     print("100K / 3DGS: same model, Mean fixed")
-    for r in read("view_support"):
+    rows = read("view_support")
+    held, train = rows
+    if (held["views"], train["views"]) != ("heldout", "train"):
+        raise ValueError("Expected held-out and training footprints")
+    shared = int(held["shared_xy_cells_20cm"])
+    coverage = shared / int(train["xy_cells_20cm"])
+    if not 0 < shared <= min(int(r["xy_cells_20cm"]) for r in rows):
+        raise ValueError("Invalid footprint intersection")
+    print(f"  Horizontal coverage: {shared:,} / {int(train['xy_cells_20cm']):,} = {coverage:.2%}")
+    for r in rows:
+        if (r["readout"] != "Mean" or int(r["shared_xy_cells_20cm"]) != shared
+                or not isclose(float(r["shared_over_training"]), coverage, abs_tol=1e-12)):
+            raise ValueError("Inconsistent view comparison")
         p, r10, f = (
             float(r[key + "_10cm"]) for key in ("precision", "recall", "fscore")
         )

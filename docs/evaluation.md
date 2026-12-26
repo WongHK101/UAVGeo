@@ -110,10 +110,19 @@ first moment and positive finite depth for the selected readout.
 Back-project the samples, apply the scene alignment, transform horizontal
 coordinates to UTM 49N and pool occupied voxels. No triangle mesh is built here.
 
-For the 100K 3DGS sensitivity case, use the same model and scene inputs but
-a manifest for the complete training split and `--train-sensitivity --readout Mean`.
-Use `--readout Mean` on the held-out split as well. The output
-is marked separately. The 314-view footprint covers 3,081,767 of the 3,172,847
+For the 100K view comparison, export both splits from one 3DGS checkpoint
+as visibility-v3 packets. Score the held-out split first:
+
+```sh
+python -m uavgeo depth 100K --inputs data/formal_inputs --protocol data/protocol --lidar data/100K.laz --manifest data/heldout/depth_export_manifest.json --readout Mean --output outputs/heldout_mean.json
+python -m uavgeo depth 100K --inputs data/formal_inputs --protocol data/protocol --lidar data/100K.laz --manifest data/train/depth_export_manifest.json --readout Mean --train-sensitivity --heldout-result outputs/heldout_mean.json --output outputs/train_mean.json
+```
+
+The second command checks the method, checkpoint digest, readout and split
+against the held-out result. Its output records that result's digest.
+For the published pair, `python results/compare.py` reads the intersection
+(`shared_xy_cells_20cm`) and checks `shared_over_training` in
+[view_support.csv](../results/view_support.csv). The 314-view footprint covers 3,081,767 of the 3,172,847
 horizontal 20 cm cells occupied with 2,196 views (97.13%). These 2D cells
 describe overlap; they are not the grid used to score 3D geometry.
 

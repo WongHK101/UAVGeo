@@ -65,6 +65,10 @@ def parser():
                 action="store_true",
                 help="100K view-support check, excluded from the main table",
             )
+            sub.add_argument(
+                "--heldout-result", type=Path,
+                help="Matching 100K 3DGS Mean result for --train-sensitivity",
+            )
         if name == "mesh":
             sub.add_argument("--mesh", type=Path, required=True)
             sub.add_argument(
@@ -97,6 +101,27 @@ def depth_info(a, index):
         model_sha256=row.get("model_sha256"),
         depth_term=row.get("depth_term"),
     )
+
+
+def check_view_pair(info, held, expected_views):
+    """Bind the two view sets before processing any training-view depths."""
+    from .readout import SCHEMA, identity
+
+    model = info.get("model_sha256")
+    if not isinstance(model, str):
+        raise ValueError("View comparison requires a model digest")
+    binding = identity("3dgs_original", model, "depth", 1.0)
+    fields = dict(
+        readout="Mean", packet_schema=SCHEMA, method_id=binding["method_id"],
+        model_sha256=model, depth_term=binding["depth_term"], main_protocol=False,
+    )
+    for row in (info, held):
+        if any(row.get(key) != value for key, value in fields.items()):
+            raise ValueError("Expected matching visibility-v3 3DGS Mean results")
+    if (held.get("scene"), held.get("track"), held.get("product"), held.get("views")) != (
+        "100K", "depth", "heldout_depth", expected_views
+    ) or not held.get("metrics"):
+        raise ValueError("Expected the complete held-out result for 100K")
 
 
 def evaluate(a):
@@ -155,17 +180,26 @@ def evaluate(a):
             raise ValueError("The view-support comparison fixes --readout Mean")
         if a.train_sensitivity and scene != "100K":
             raise ValueError("The training-view case is only defined on 100K")
+        if a.train_sensitivity != (a.heldout_result is not None):
+            raise ValueError("Use --train-sensitivity and --heldout-result together")
         role = "train" if a.train_sensitivity else "test"
         names = {n for n, r in rows.items() if r["role"] == role}
         index = packet_index(scene, a.manifest, names, a.conformance, readout=a.readout)
-        surface = depth_surface(
-            a.manifest.parent, index, poses, sim3, roi, origin, a.readout
-        )
         info = {
             "product": "train_sensitivity" if a.train_sensitivity else "heldout_depth",
             "views": len(index),
             **depth_info(a, index),
         }
+        if a.train_sensitivity:
+            import hashlib
+
+            payload = a.heldout_result.read_bytes()
+            check_view_pair(info, json.loads(payload),
+                            sum(r["role"] == "test" for r in rows.values()))
+            info["heldout_result_sha256"] = hashlib.sha256(payload).hexdigest()
+        surface = depth_surface(
+            a.manifest.parent, index, poses, sim3, roi, origin, a.readout
+        )
     else:
         from .mesh import mesh_surface, DENSITY, SEED
 

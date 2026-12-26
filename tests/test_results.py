@@ -50,6 +50,11 @@ def test_depth_primary():
     held, train = read("view_support")
     assert held["num_views"] == "314" and train["num_views"] == "2196"
     assert held["readout"] == train["readout"] == "Mean"
+    for r in (held, train):
+        assert int(r["shared_xy_cells_20cm"]) == 3081767 < int(held["xy_cells_20cm"])
+        ratio = 3081767 / int(train["xy_cells_20cm"])
+        assert float(r["shared_over_training"]) == ratio
+        assert round(100 * ratio, 2) == 97.13
     mean = next(
         r
         for r in read("mean_control")

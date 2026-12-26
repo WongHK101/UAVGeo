@@ -51,6 +51,9 @@ With Mean fixed, sampling the same 100K 3DGS model from 2,196 training views ins
 of 314 held-out views raised recall at 10 cm from 20.58% to 61.18%. Precision
 changed from 12.77% to 12.85%. This [view-support comparison](results/view_support.csv)
 changes both the number and placement of cameras. It is separate from the main results.
+The two footprints share 3,081,767 horizontal 20 cm cells, or 97.13% of the
+training footprint. The [evaluation guide](docs/evaluation.md#depth-derived-surfaces)
+explains how to pair the two runs.
 
 ## Survey areas
 
@@ -94,6 +97,10 @@ tree contains evaluation code, adapters, configuration and result tables. Origin
 photographs, survey and LiDAR files, model checkpoints, depth packets and
 third-party weights are separate inputs. The comparisons and CPU tests above
 require none of them.
+
+With the dataset, copy its `data/` folder to the repository root. Keep
+`points.csv`, `protocol/`, the scene's `.laz` file and `formal_inputs/`
+together under `data/`. See [the input layout](docs/evaluation.md) for details.
 
 ## Reading the results
 
