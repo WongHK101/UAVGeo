@@ -69,18 +69,16 @@ environment. The patches expose the accumulators used for evaluation; applying
 them is not a training recipe. For CityGS-X and GSPrior, the release includes
 the numerical results but no upstream source, method-specific patches or weights.
 
-Each export directory contains a JSON manifest and one NPZ per required image.
-The manifest binds the scene, input release, pixel convention, renderer
-conformance report and a `depth_index` with per-image names, hashes, widths and
-heights. See [packet fields](../uavgeo/packets.py) and the
-[Graphdeco-style export adapter](../code/gcp/export_gaussian_depth_maps.py).
-Use the input manifest's exact file names in an image list. The evaluator checks
-membership by image name, independently of the renderer's camera-loader label.
-If the report has moved, pass `--conformance PATH`; its digest must match.
+Use [visibility-v3 exports](visibility.md) for both depth-based products.
+Each manifest binds the scene, camera coordinates, model, depth term, report
+and packet hashes. The evaluator matches registered cameras by image name, not
+the loader's split label. A moved report may be supplied via `--conformance PATH`.
 
-Depth is expected camera-axis z in the original SfM model units. For front-to-back
-compositing weights wᵢ, A = Σwᵢ and M₁ = Σwᵢzᵢ. Do not substitute inverse depth,
-ray length or an extraction-specific depth.
+Read camera-axis z in the original SfM units. The default Q50 sorts contributing
+depths after compositing and picks the first at half the total visible mass.
+For the paired Mean control append `--readout Mean` to either command and use
+a separate output. Old moment packets can only be read explicitly as Mean
+diagnostics: they do not encode the depth distribution.
 
 ### Survey check points
 
@@ -89,8 +87,11 @@ python -m uavgeo position 3K --inputs data/formal_inputs --protocol data/protoco
 ```
 
 Supply every annotated check-point view, including both training and held-out
-images. At each zero-based floating-point annotation, bilinearly interpolate
-A and M₁ separately, then divide M₁ by A when A > 10⁻⁶. The
+images. At each zero-based annotation, multiply each neighboring pixel's layer
+weights by its bilinear coefficient. Pool all four pixels, then take Q50.
+All four neighbors must be inside the image. Require finite inputs, pooled
+weight A > 10⁻⁶ and a positive finite result. Mean divides the pooled first
+moment by A. The
 [coverage and aggregation rules](../uavgeo/geometry.py) require enough valid
 nadir and oblique observations and distinct azimuths. A geometric median within
 each view group followed by one across groups gives one position per target.
@@ -104,12 +105,14 @@ python -m uavgeo depth 3K --inputs data/formal_inputs --protocol data/protocol -
 ```
 
 Use exactly the test split for the chosen scene. Starting at pixel (0, 0), take
-every fourth sample along each axis with valid positive depth and A ≥ 0.5.
+every fourth sample along each axis. Require finite A ≥ 0.5, positive finite
+first moment and positive finite depth for the selected readout.
 Back-project the samples, apply the scene alignment, transform horizontal
 coordinates to UTM 49N and pool occupied voxels. No triangle mesh is built here.
 
 For the 100K 3DGS sensitivity case, use the same model and scene inputs but
-a manifest for the complete training split and `--train-sensitivity`. The output
+a manifest for the complete training split and `--train-sensitivity --readout Mean`.
+Use `--readout Mean` on the held-out split as well. The output
 is marked separately. The 314-view footprint covers 3,081,767 of the 3,172,847
 horizontal 20 cm cells occupied with 2,196 views (97.13%). These 2D cells
 describe overlap; they are not the grid used to score 3D geometry.

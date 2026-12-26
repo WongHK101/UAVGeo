@@ -22,6 +22,19 @@ in each scene. Check points do not participate in that fit. Both surface tracks
 use the full LiDAR reference within the same horizontal rectangle, the same 5 cm
 voxel grid and no additional alignment.
 
+### How is depth read?
+
+UAVGeo uses **Q50** for both check points and depth-derived surfaces. It selects
+the first camera-axis depth reaching half the visible weight after sorting by
+depth. At a subpixel mark, pool the four neighboring pixels' contributions
+before taking the median. Mesh extraction keeps each method's own settings.
+
+[Mean](results/mean_control.csv) is a paired control, not a competing method.
+Across 21 model–scene pairs, Q50 reduced 3D check-point RMSE in 16 and increased
+surface F@10 cm in all 21 (median gain 9.74 percentage points). For QGS both
+readouts use primitive-center z, including on 3K. See the
+[packet and renderer guide](docs/visibility.md) for capture and validation.
+
 ### Why use held-out views for depth?
 
 The depth track asks how well a method recovers geometry at the same viewpoints
@@ -34,7 +47,7 @@ including training-view fusion or field extraction.
 only methods that produce both surfaces. A score difference between tracks
 combines camera coverage, representation and extraction choices.
 
-For example, sampling the same 100K 3DGS model from 2,196 training views instead
+With Mean fixed, sampling the same 100K 3DGS model from 2,196 training views instead
 of 314 held-out views raised recall at 10 cm from 20.58% to 61.18%. Precision
 changed from 12.77% to 12.85%. This [view-support comparison](results/view_support.csv)
 changes both the number and placement of cameras. It is separate from the main results.
@@ -90,6 +103,9 @@ has no native mesh in this comparison. The four 100K meshes were evaluated at
 one sampling density. Mesh resource attribution is incomplete for SOF on 3K
 and RaDe-GS on 100K; the geometry scores are included.
 
+- [Point residuals](results/point_residuals.csv) and [annotated views](results/marked_views.csv): paired readings, in metres.
+- [Rank correlations](results/rank_correlations.csv): common and pairwise method sets.
+- [Source digests](results/sources.csv): 81 main results and 42 control results.
 - [Evaluation code](uavgeo/): camera geometry, depth, surface and RGB metrics.
 - [Adapters](code/gcp/): rendering interfaces and survey utilities.
 - [Calibration and SfM utilities](code/colmap/): preparation tools; official

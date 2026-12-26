@@ -1,4 +1,4 @@
-"""Expose the same packet arithmetic to standalone renderer adapters."""
+"""Raw v2 moments for adapters and Mean. Use uavgeo.capture for Q50."""
 import sys
 from pathlib import Path
 

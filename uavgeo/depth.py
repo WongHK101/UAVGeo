@@ -16,10 +16,11 @@ from .geometry import (
     sim3_from_mapping,
 )
 from .inputs import load_packet
+from .readout import at_mark, grid
 from .surface import ExactUnion, VOXEL_M, voxel_batch_ids, voxel_centers_local
 
 
-def depth_surface(root, index, poses, sim3, roi, origin):
+def depth_surface(root, index, poses, sim3, roi, origin, readout="Q50"):
     transform = sim3_from_mapping(sim3)
     scale, rotation, translation = (
         transform.scale,
@@ -31,15 +32,19 @@ def depth_surface(root, index, poses, sim3, roi, origin):
     pixel_stride, alpha_min, voxel_m = 4, 0.5, VOXEL_M
     for name, row in index.items():
         camera, image = poses[name]
-        packet = load_packet(root, row, camera)
-        depth, alpha, valid = (
-            packet[key][::pixel_stride, ::pixel_stride]
-            for key in (
-                "alpha_normalized_expected_camera_z",
-                "accumulated_alpha",
-                "metric_depth_valid_mask",
+        packet = load_packet(root, row, camera, image, readout=readout)
+        if "A" in packet:
+            depth, valid = grid(packet, readout)
+            alpha = packet["A"]
+        else:
+            depth, alpha, valid = (
+                packet[key][::pixel_stride, ::pixel_stride]
+                for key in (
+                    "alpha_normalized_expected_camera_z",
+                    "accumulated_alpha",
+                    "metric_depth_valid_mask",
+                )
             )
-        )
         v = np.arange(0, camera.height, pixel_stride, dtype=np.float64)[:, None]
         u = np.arange(0, camera.width, pixel_stride, dtype=np.float64)[None, :]
         mask = valid & np.isfinite(depth) & (depth > 0) & (alpha >= alpha_min)
@@ -64,7 +69,7 @@ def depth_surface(root, index, poses, sim3, roi, origin):
     return voxel_centers_local(union.finish(), VOXEL_M)
 
 
-def position(root, index, poses, sim3, xyz, observations):
+def position(root, index, poses, sim3, xyz, observations, readout="Q50"):
     transform = sim3_from_mapping(sim3)
     expected = set(sim3["checkpoint_points"])
     marked = [r for r in observations if r["active_role"] == "checkpoint"]
@@ -77,16 +82,23 @@ def position(root, index, poses, sim3, xyz, observations):
         by_image[row["image_name"]].append(row)
     for name, annotations in sorted(by_image.items()):
         camera, image = poses[name]
-        packet = load_packet(root, index[name], camera)
+        packet = load_packet(
+            root, index[name], camera, image, readout=readout, product="position"
+        )
         fx, fy, cx, cy = camera.params
         for row in annotations:
             u, v = float(row["u_px"]), float(row["v_px"])
-            sample = sample_raw_moment_camera_z(
-                packet["accumulated_alpha"], packet["weighted_camera_z_sum"], u, v
-            )
-            if not sample["valid"]:
-                continue
-            z = sample["camera_z"]
+            if "A" in packet:
+                z = at_mark(packet, u, v, camera.width, camera.height, readout)
+                if z is None:
+                    continue
+            else:
+                sample = sample_raw_moment_camera_z(
+                    packet["accumulated_alpha"], packet["weighted_camera_z_sum"], u, v
+                )
+                if not sample["valid"]:
+                    continue
+                z = sample["camera_z"]
             ray = np.array([(u - cx) / fx * z, (v - cy) / fy * z, z])
             point = qvec_to_rotmat(image.qvec).T @ (ray - image.tvec)
             valid[row["point_name"]].append(

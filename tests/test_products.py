@@ -115,7 +115,13 @@ def test_depth_packet_identity(tmp_path):
     region = box(x - 5, y - 5, x + 5, y + 5)
     origin = surface.freeze_local_origin(region, 0.05)
     result = depth.depth_surface(
-        tmp_path, {im.name: row}, {im.name: (cam, im)}, sim, region, origin
+        tmp_path,
+        {im.name: row},
+        {im.name: (cam, im)},
+        sim,
+        region,
+        origin,
+        readout="Mean",
     )
     assert result.shape == (2, 3)
     np.testing.assert_allclose(result[:, 2], 2.025)
@@ -146,6 +152,8 @@ def test_eval_membership_not_loader_label(tmp_path):
     }
     path = tmp_path / "manifest.json"
     path.write_text(json.dumps(info))
-    assert list(inputs.packet_index("3K", path, {"a.JPG"})) == ["a.JPG"]
+    with pytest.raises(ValueError, match="Q50"):
+        inputs.packet_index("3K", path, {"a.JPG"})
+    assert list(inputs.packet_index("3K", path, {"a.JPG"}, readout="Mean")) == ["a.JPG"]
     with pytest.raises(ValueError, match="names"):
-        inputs.packet_index("3K", path, {"b.JPG"})
+        inputs.packet_index("3K", path, {"b.JPG"}, readout="Mean")

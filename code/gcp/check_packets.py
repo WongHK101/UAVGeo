@@ -379,6 +379,17 @@ def test_invalid_mask_nan_behavior_unchanged() -> dict[str, Any]:
     return {"valid_mask": bool(packet["metric_depth_valid_mask"][0, 0]), "invalid_nan_ok": row["invalid_nan_ok"]}
 
 
+def test_primary_readout():
+    from uavgeo.readout import weighted_median, at_mark
+
+    z = weighted_median([8., 2.], [.3,.3])
+    data = dict(pixels=np.arange(4), weight=np.array([[.1],[.1],[.1],[.7]]),
+                z=np.array([[1.],[2.],[3.],[10.]]))
+    if z != 2 or at_mark(data,.5,.5,2,2)!=10:
+        raise ValueError("Expected first depth at half total weight after pooling")
+    return {"readout":"Q50","half_mass":float(z)}
+
+
 def run_tests() -> list[dict[str, Any]]:
     tests: list[tuple[str, Callable[[], dict[str, Any]]]] = [
         ("single_plane_opacity_invariance", test_single_plane_opacity_invariance),
@@ -399,6 +410,7 @@ def run_tests() -> list[dict[str, Any]]:
         ("invalid_mask_nan_behavior_unchanged", test_invalid_mask_nan_behavior_unchanged),
     ]
     results = []
+    tests.append(("visibility_q50", test_primary_readout))
     for name, fn in tests:
         try:
             payload = fn()
@@ -413,7 +425,8 @@ def main() -> None:
     passed = sum(1 for row in results if row["status"] == "PASS")
     payload = {
         "schema": "metric_depth_packet_cpu_test_matrix_v1",
-        "primary_depth_tensor": PRIMARY_DEPTH_TENSOR,
+        "primary_readout":"Q50",
+        "moment_control_tensor": PRIMARY_DEPTH_TENSOR,
         "required_tensors": METRIC_PACKET_TENSOR_NAMES,
         "test_count": len(results),
         "passed": passed,

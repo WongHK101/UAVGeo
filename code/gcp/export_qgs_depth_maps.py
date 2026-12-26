@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Export protocol-v2 metric-depth packets from a frozen QGS checkpoint."""
+"""Export Mean moments. For Q50 use uavgeo.capture with both center-z hooks.
+Neither the quadratic intersection nor native surf_depth is an evaluation layer."""
 
 from __future__ import annotations
 

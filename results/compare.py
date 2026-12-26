@@ -3,6 +3,7 @@
 import csv
 from pathlib import Path
 from math import isclose
+from statistics import median
 
 BASE = Path(__file__).resolve().parent
 TABLES = ("rgb", "checkpoints", "heldout_depth", "native_mesh")
@@ -27,10 +28,29 @@ def main():
         mesh = scores("native_mesh", scene)
         paired = depth.keys() & mesh.keys()
         print(f"{scene}: {len(paired)} paired methods | best F@10 cm")
-        for label, values in (("Depth", depth), ("Mesh", mesh)):
+        for label, values in (("Depth (Q50)", depth), ("Mesh", mesh)):
             method = max(sorted(paired), key=values.get)
             print(f"  {label}: {method} ({values[method]:.4f})")
-    print("100K / 3DGS: depth sampling, same model")
+
+    def indexed(product, field):
+        return {
+            (r["scene"], r["method"]): float(r[field])
+            for r in read(product)
+            if r[field]
+        }
+
+    cp = indexed("checkpoints", "rmse_3d_m")
+    depth = indexed("heldout_depth", "fscore_10cm")
+    mean = indexed("mean_control", "rmse_3d_m")
+    surf = indexed("mean_control", "fscore_10cm")
+    if not cp.keys() == depth.keys() == mean.keys() == surf.keys():
+        raise ValueError("Model sets differ between paired readouts")
+    gain = [depth[k] - surf[k] for k in depth]
+    print(
+        f"Q50 vs Mean ({len(cp)} pairs): lower 3D RMSE in {sum(cp[k]<mean[k] for k in cp)}, "
+        f"higher F@10 cm in {sum(g>0 for g in gain)}; median gain {100*median(gain):.2f} pp"
+    )
+    print("100K / 3DGS: same model, Mean fixed")
     for r in read("view_support"):
         p, r10, f = (
             float(r[key + "_10cm"]) for key in ("precision", "recall", "fscore")

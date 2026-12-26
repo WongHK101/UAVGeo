@@ -11,7 +11,7 @@ from typing import Any, Dict, Iterable
 import numpy as np
 
 
-# UAVGeo packet schema, with the raw renderer accumulators retained.
+# v2 stores moments for Mean and renderer checks. Q50 needs uavgeo.readout.
 METRIC_PACKET_SCHEMA = "uavgeo_metric_depth_packet_v2"
 METRIC_PACKET_MANIFEST_SCHEMA = "uavgeo_metric_depth_packet_manifest_v2"
 METRIC_PACKET_TENSOR_NAMES = [

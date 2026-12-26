@@ -13,6 +13,15 @@ from uavgeo.geometry import (
 )
 
 
+def test_quantile_uses_half_mass_after_visibility():
+    from uavgeo.readout import weighted_median
+
+    assert weighted_median([10, 2, 3], [0.2, 0.2, 0]) == 2
+    assert weighted_median([10, 2, 3], [0.2, 0.19, 0]) == 10
+    assert np.isnan(weighted_median([2], [0]))
+    assert weighted_median([-1, 2, 9], [0.4, 0.2, 0.4]) == 2
+
+
 def test_raw_moment_ratio_is_not_bilinear_normalised_depth() -> None:
     alpha = np.asarray([[0.2, 0.9], [0.4, 0.8]], dtype=np.float32)
     z = np.asarray([[10.0, 20.0], [30.0, 40.0]], dtype=np.float32)

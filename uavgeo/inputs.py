@@ -101,12 +101,36 @@ def targets(scene, protocol, points):
     return xyz, sorted(obs, key=lambda r: (r["point_name"], r["image_name"]))
 
 
-def packet_index(scene, path, expected, conformance=None, exact=True):
+def packet_index(
+    scene,
+    path,
+    expected,
+    conformance=None,
+    exact=True,
+    *,
+    readout="Q50",
+    product="depth",
+):
     """Validate the actual image names, not a renderer-specific split label."""
     doc = json.loads(path.read_text(encoding="utf-8"))
+    from .readout import SCHEMA, check_report, identity
+    from .packets import METRIC_PACKET_SCHEMA
+
+    if readout not in ("Q50", "Mean"):
+        raise ValueError("Unknown depth readout")
+    if doc.get("packet_schema") == SCHEMA:
+        binding = identity(
+            doc["method_id"], doc["model_sha256"], product, doc["raw_z_to_sfm"]
+        )
+    elif readout == "Mean" and doc.get("packet_schema") in (None, METRIC_PACKET_SCHEMA):
+        binding = None  # Archived moments: unpaired diagnostics only.
+    else:
+        raise ValueError(
+            "Q50 needs visibility-v3 packets; old moments support only --readout Mean"
+        )
     checks = {
+        **(binding or {"primary_depth_tensor": "alpha_normalized_expected_camera_z"}),
         "scene": SCENES[scene]["id"],
-        "primary_depth_tensor": "alpha_normalized_expected_camera_z",
         "primary_depth_semantics": "camera_z",
         "pixel_coordinate_convention": "zero_based_pixel_centers",
         "image_domain": RGB["input_binding"]["pixel_domain"],
@@ -123,6 +147,12 @@ def packet_index(scene, path, expected, conformance=None, exact=True):
     report = conformance or path.parent / doc["adapter_conformance_report"]
     verified(report, doc["adapter_conformance_report_sha256"])
     items = doc["depth_index"]
+    if binding:
+        check_report(report, binding)
+        if any(r.get(k) != v for r in items for k, v in binding.items()):
+            raise ValueError("Mixed methods, models or depth terms in index")
+    elif any(r.get("packet_schema") not in (None, METRIC_PACKET_SCHEMA) for r in items):
+        raise ValueError("Mixed packet versions")
     by_name = {r["image_name"]: r for r in items}
     if len(items) != len(by_name) or len(items) != doc["rendered_view_count"]:
         raise ValueError("Invalid depth index or repeated image")
@@ -131,8 +161,8 @@ def packet_index(scene, path, expected, conformance=None, exact=True):
     return by_name
 
 
-def load_packet(root, row, camera):
-    from .packets import validate_metric_packet_npz
+def load_packet(root, row, camera, image=None, *, readout="Q50", product="depth"):
+    from .packets import METRIC_PACKET_SCHEMA, validate_metric_packet_npz
 
     path = root / Path(row["packet_path"]).name
     if path.resolve().parent != root.resolve():
@@ -140,4 +170,15 @@ def load_packet(root, row, camera):
     verified(path, row["packet_sha256"])
     if (row["width"], row["height"]) != (camera.width, camera.height):
         raise ValueError("Depth packet resolution differs from the registered view")
+    from .readout import SCHEMA, read_packet
+
+    if row.get("packet_schema") == SCHEMA:
+        if row["product"] != product or image is None:
+            raise ValueError("Packet product or camera mismatch")
+        return read_packet(path, row, (camera, image))
+    if readout != "Mean" or row.get("packet_schema") not in (
+        None,
+        METRIC_PACKET_SCHEMA,
+    ):
+        raise ValueError("Q50 cannot be derived from moments")
     return validate_metric_packet_npz(path, row)

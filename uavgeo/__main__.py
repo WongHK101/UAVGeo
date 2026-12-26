@@ -39,6 +39,12 @@ def parser():
             )
         if name in {"position", "depth"}:
             sub.add_argument(
+                "--readout",
+                choices=("Q50", "Mean"),
+                default="Q50",
+                help="Visibility-weighted median (default) or Mean control",
+            )
+            sub.add_argument(
                 "--manifest",
                 type=Path,
                 required=True,
@@ -81,6 +87,18 @@ def parser():
     return p
 
 
+def depth_info(a, index):
+    row = next(iter(index.values()))
+    return dict(
+        readout=a.readout,
+        main_protocol=a.readout == "Q50",
+        packet_schema=row.get("packet_schema", "legacy_moments"),
+        method_id=row.get("method_id"),
+        model_sha256=row.get("model_sha256"),
+        depth_term=row.get("depth_term"),
+    )
+
+
 def evaluate(a):
     scene = a.scene
     if a.track == "rgb":
@@ -111,10 +129,21 @@ def evaluate(a):
         from .depth import position
 
         names = {r["image_name"] for r in obs if r["active_role"] == "checkpoint"}
-        index = packet_index(scene, a.manifest, names, a.conformance, exact=False)
+        index = packet_index(
+            scene,
+            a.manifest,
+            names,
+            a.conformance,
+            exact=False,
+            readout=a.readout,
+            product="position",
+        )
         if not index.keys() <= rows.keys():
             raise ValueError("Unexpected camera in the position packets")
-        return position(a.manifest.parent, index, poses, sim3, xyz, obs)
+        return {
+            **depth_info(a, index),
+            **position(a.manifest.parent, index, poses, sim3, xyz, obs, a.readout),
+        }
 
     from .surface import frame, load_lidar, score
 
@@ -122,16 +151,20 @@ def evaluate(a):
     if a.track == "depth":
         from .depth import depth_surface
 
+        if a.train_sensitivity and a.readout != "Mean":
+            raise ValueError("The view-support comparison fixes --readout Mean")
         if a.train_sensitivity and scene != "100K":
             raise ValueError("The training-view case is only defined on 100K")
         role = "train" if a.train_sensitivity else "test"
         names = {n for n, r in rows.items() if r["role"] == role}
-        index = packet_index(scene, a.manifest, names, a.conformance)
-        surface = depth_surface(a.manifest.parent, index, poses, sim3, roi, origin)
+        index = packet_index(scene, a.manifest, names, a.conformance, readout=a.readout)
+        surface = depth_surface(
+            a.manifest.parent, index, poses, sim3, roi, origin, a.readout
+        )
         info = {
             "product": "train_sensitivity" if a.train_sensitivity else "heldout_depth",
             "views": len(index),
-            "main_protocol": not a.train_sensitivity,
+            **depth_info(a, index),
         }
     else:
         from .mesh import mesh_surface, DENSITY, SEED
