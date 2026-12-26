@@ -6,7 +6,17 @@ Two reconstructions can produce similar aerial images yet place the same surveye
 point at different coordinates. UAVGeo measures image quality, 3D position and
 surface geometry using registered UAV photographs, GNSS check points and LiDAR.
 
-[Evaluation guide](docs/evaluation.md) · [Scene definitions](configs/scenes.json) · [Results](results/) · [Renderer patches](patches/)
+[Dataset](#dataset) · [Evaluation guide](docs/evaluation.md) · [Scene definitions](configs/scenes.json) · [Results](results/) · [Renderer patches](patches/)
+
+## Dataset
+
+**[Download from Baidu Netdisk](https://pan.baidu.com/s/1HKhgqlhJM_2rDwUnPyY9lw)**
+
+Request the access code by email (提取码可联系): <1047927843@qq.com> / <hhq@st.gxu.edu.cn>
+
+The download includes UAV images, COLMAP cameras and poses, surveyed coordinates,
+image annotations and LiDAR point clouds for all six survey areas. Copy the
+`data/` folder to the repository root, keeping its [directory structure](docs/evaluation.md#input-layout).
 
 ## What the benchmark measures
 
@@ -97,10 +107,6 @@ tree contains evaluation code, adapters, configuration and result tables. Origin
 photographs, survey and LiDAR files, model checkpoints, depth packets and
 third-party weights are separate inputs. The comparisons and CPU tests above
 require none of them.
-
-With the dataset, copy its `data/` folder to the repository root. Keep
-`points.csv`, `protocol/`, the scene's `.laz` file and `formal_inputs/`
-together under `data/`. See [the input layout](docs/evaluation.md) for details.
 
 ## Reading the results
 

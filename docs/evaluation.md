@@ -1,6 +1,7 @@
 # UAVGeo evaluation guide
 
-Run the commands from the repository root after the [installation steps](../README.md).
+[Download the dataset](../README.md#dataset) and place its `data/` folder in the repository root.
+Run the commands from the repository root after the [installation steps](../README.md#getting-started).
 The three core scenes are `3K`, `20K` and `100K`. The camera and point checks
 also cover `5K`, `10K` and `50K`.
 
