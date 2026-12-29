@@ -1,10 +1,11 @@
 # Capturing visibility packets
 
 The reference implementation is [readout.py](../uavgeo/readout.py).
-Q50 is a weighted median of **camera-axis depths**. Weights are the renderer's
-actual transmittance times alpha, after its normal visibility rules, cutoffs and
-early termination. Sort by depth only after computing the weights. In a tie use
-the first depth reaching half of the **total** weight (not a fixed opacity of 0.5).
+Q50 is a weighted median of **camera-axis depths**. A primitive's weight is
+the accumulated ray transmittance before that primitive times its opacity at
+the pixel. Apply the renderer's visibility rules, cutoffs and early termination.
+Sort by depth only after computing the weights. Select the first depth at
+which the cumulative weight reaches at least half the **total** weight.
 Keep signed contributions until after reduction.
 
 ## From a patched renderer

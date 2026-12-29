@@ -92,12 +92,24 @@ images. At each zero-based annotation, multiply each neighboring pixel's layer
 weights by its bilinear coefficient. Pool all four pixels, then take Q50.
 All four neighbors must be inside the image. Require finite inputs, pooled
 weight A > 10⁻⁶ and a positive finite result. Mean divides the pooled first
-moment by A. The
-[coverage and aggregation rules](../uavgeo/geometry.py) require enough valid
-nadir and oblique observations and distinct azimuths. A geometric median within
-each view group followed by one across groups gives one position per target.
-The common Sim(3) maps the estimate into easting, northing (EPSG:4545) and
-normal height. If any check point fails coverage, the scene is unranked.
+moment by A.
+
+Use the view classes and azimuth bins in `observation_semantics.csv`. Views
+within 5° of nadir are nadir views. In the SfM frame, measure azimuth from
+the triangulated point to the camera center, from +y toward +x. The eight
+45° bins are centered at 0°, 45°, …, 315°: bin 0 spans [−22.5°, 22.5°).
+
+For each point, [coverage](../uavgeo/geometry.py) requires valid depths in
+at least half of its annotated views, including two or more nadir and two or
+more oblique views. At least two occupied oblique bins must have centers
+separated by 90° or more on the circle. Take the geometric median within each
+nonempty (view class, bin) group, then the geometric median across groups.
+If any check point fails coverage, the model is unranked for that scene.
+
+The shared Sim(3) maps the estimate to easting, northing (EPSG:4545) and
+normal height. For residuals (ΔE, ΔN, ΔH) = estimated minus surveyed coordinates,
+average over check points: `rmse_h_m` (hor) = √mean(ΔE² + ΔN²),
+`rmse_z_m` (vert) = √mean(ΔH²) and `rmse_3d_m` = √mean(ΔE² + ΔN² + ΔH²).
 
 ### Depth-derived surfaces
 
@@ -157,8 +169,10 @@ Use the same nadir-overlap rectangle, no vertical clipping and no ICP for both
 tracks. Each occupied 5 cm voxel contributes its centre once. At threshold τ,
 precision is the share of reconstruction centres within τ of LiDAR, and recall
 is the share of LiDAR centres within τ of the reconstruction. Report their
-harmonic mean at 5, 10 and 20 cm (comparison tolerance 10⁻⁹ m), both directed
-mean distances and their arithmetic mean. All distances in the CSVs are in
+harmonic mean at 5, 10 and 20 cm (comparison tolerance 10⁻⁹ m), setting the
+F-score to zero if both are zero. CD (`chamfer_l1_mean_m`) is the arithmetic
+mean of the two directed mean nearest-neighbor distances, computed with
+unsquared Euclidean distances. All distances in the CSVs are in
 metres. The full ROI reference is retained even where a reconstruction has
 no samples.
 
